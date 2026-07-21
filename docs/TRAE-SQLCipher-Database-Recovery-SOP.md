@@ -263,7 +263,16 @@ flowchart TD
 
 #### 6.3.2 推荐思路
 
-参考社区与开源工具：
+本仓库提供 Windows 脚本：
+
+```powershell
+# 管理员 PowerShell
+python .\src\scan_windows_trae_key.py C:\path\to\backup\database.db -o .\work\trae-sqlcipher-key.json
+# 或
+.\scripts\run_trae_key_scan.ps1 -Database C:\path\to\backup\database.db
+```
+
+也可参考社区与开源工具：
 
 - 论坛：`https://forum.trae.cn/t/topic/18248`
 - 仓库：`https://github.com/Oh-My-Trae/trae-db-decrypt`

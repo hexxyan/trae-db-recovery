@@ -25,11 +25,13 @@ Backup database file not found
 src/
   decrypt_trae_database.py      # 逐页解密 SQLCipher 4 数据库
   scan_trae_sqlcipher_key.c     # macOS: sudo 只读扫描 AI 进程内存并 HMAC 验证密钥
+  scan_windows_trae_key.py      # Windows: 管理员权限扫描 Trae 进程内存并 HMAC 验证密钥
   scan_macos_trae_key.c         # macOS: 早期 task_for_pid 扫描器
   injected_trae_key_scanner.c   # macOS: 进程内扫描器（调试用，不推荐默认）
   export_trae_drafts.mjs        # 从 state.vscdb 导出会话草稿
 scripts/
   run_trae_key_scan.sh          # macOS 一键密钥扫描入口
+  run_trae_key_scan.ps1         # Windows 一键密钥扫描入口
 docs/
   TRAE-SQLCipher-Database-Recovery-SOP.md
 ```
@@ -182,11 +184,65 @@ SQL
 5. **不要**带回旧 WAL/SHM
 6. 启动 Trae，只验证历史会话
 
-## Windows
+## 快速开始（Windows）
 
-Windows 取密钥请使用进程内存扫描（可参考社区工具 `trae-db-decrypt`），验证 HMAC 后，解密 / `.recover` / 重加密步骤与上面相同。
+### 1. 备份
 
-详见：
+在 PowerShell 中：
+
+```powershell
+$src = Join-Path $env:APPDATA "Trae CN\ModularData\ai-agent\database.db"
+# 若产品名不同，先搜索：
+# Get-ChildItem $env:APPDATA -Recurse -Filter database.db | ? FullName -match 'ModularData.*ai-agent'
+$backup = Join-Path $env:USERPROFILE ("Desktop\TraeRecovery-" + (Get-Date -Format yyyyMMdd))
+New-Item -ItemType Directory -Force -Path $backup | Out-Null
+Copy-Item $src (Join-Path $backup "database.db")
+Get-FileHash $src -Algorithm SHA256
+Get-FileHash (Join-Path $backup "database.db") -Algorithm SHA256
+```
+
+### 2. 启动 Trae 并提取密钥
+
+1. 用**同一用户配置**启动 Trae CN / TRAE SOLO CN。
+2. 以**管理员**打开 PowerShell。
+3. 进入本仓库目录后执行：
+
+```powershell
+python -m pip install -r requirements.txt
+.\scripts\run_trae_key_scan.ps1 -Database "$env:USERPROFILE\Desktop\TraeRecovery-YYYYMMDD\database.db" -Output .\work\trae-sqlcipher-key.json
+```
+
+或直接：
+
+```powershell
+python .\src\scan_windows_trae_key.py `
+  "$env:USERPROFILE\Desktop\TraeRecovery-YYYYMMDD\database.db" `
+  -o .\work\trae-sqlcipher-key.json
+```
+
+成功时会打印：
+
+```text
+verified key saved to ...
+```
+
+脚本会：
+
+- 自动查找名称含 Trae/SOLO 的进程
+- 优先扫描加载了 `ai_agent` 模块的进程
+- 搜索 64 位十六进制密钥候选
+- 用数据库第 1 页 HMAC-SHA512 自动验证
+- 只写入验证通过的密钥
+
+### 3. 解密 / 恢复 / 重加密
+
+与 macOS 相同，使用：
+
+- `src/decrypt_trae_database.py`
+- `sqlite3 ... .recover --ignore-freelist`
+- `sqlcipher` 的 `sqlcipher_export`
+
+详见完整 SOP：
 
 - [docs/TRAE-SQLCipher-Database-Recovery-SOP.md](docs/TRAE-SQLCipher-Database-Recovery-SOP.md)
 
@@ -194,6 +250,7 @@ Windows 取密钥请使用进程内存扫描（可参考社区工具 `trae-db-de
 
 ```text
 %APPDATA%\Trae CN\ModularData\ai-agent\database.db
+%APPDATA%\TRAE SOLO CN\ModularData\ai-agent\database.db
 %USERPROFILE%\.trae-cn\
 ```
 
@@ -230,7 +287,7 @@ node src/export_trae_drafts.mjs
 - SQLite 3 CLI（支持 `.recover`）
 - Python 3 + pycryptodome
 - macOS: clang, lldb, sudo
-- Windows: 内存扫描工具 / 管理员权限
+- Windows: Python 3.10+、管理员 PowerShell（`src/scan_windows_trae_key.py`）
 
 ## 免责声明
 
