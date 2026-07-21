@@ -1,0 +1,25 @@
+# secrets
+**/trae-sqlcipher-key.json
+**/*-key.json
+**/secrets/
+
+# databases and recovery artifacts
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.sql
+work/
+recovery-work/
+backup/
+*.tar.gz
+
+# build
+bin/*
+!bin/.gitkeep
+*.o
+*.dylib
+*.so
+*.exe
+.DS_Store
+.idea/
+.vscode/
